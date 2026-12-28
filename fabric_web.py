@@ -8,6 +8,7 @@ st.caption("Меняйте параметры — расчёт обновляе�
 # --- Параметры в боковой панели ---
 with st.sidebar:
     st.header("Параметры")
+
     thickness = st.number_input(
         "Толщина ткани, мм",
         min_value=0.01, max_value=10.0, value=1.2, step=0.1, format="%.2f",
@@ -23,6 +24,11 @@ with st.sidebar:
         min_value=0.5, max_value=20.0, value=4.0, step=0.1, format="%.1f",
         help="Внешний диаметр картонной или пластиковой трубы, на которую наматывается ткань."
     )
+    pipe_weight = st.number_input(
+        "Вес трубы, кг",
+        min_value=0.0, max_value=10.0, value=0.5, step=0.05, format="%.2f",
+        help="Вес пустой трубы. Для картонной трубы длиной 140 см и диаметром 4 см обычно около 0,4–0,6 кг."
+    )
 
     looseness = st.number_input(
         "Коэффициент рыхлости намотки",
@@ -34,7 +40,6 @@ with st.sidebar:
         )
     )
 
-    # Видимая подсказка под полем
     st.info(
         "💡 **Коэффициент рыхлости намотки:**\n"
         "- **1,00** — плотная намотка (без зазоров)\n"
@@ -46,7 +51,7 @@ with st.sidebar:
     density = st.number_input(
         "Плотность ткани, г/м² (0 — не считать)",
         min_value=0.0, max_value=2000.0, value=0.0, step=10.0, format="%.0f",
-        help="Поверхностная плотность ткани. Если 0 — вес не рассчитывается."
+        help="Поверхностная плотность ткани. Если 0 — вес ткани не рассчитывается."
     )
 
 
@@ -69,9 +74,12 @@ c2.metric("Габариты (Д × Ш × В)", f"{width:.0f} × {D:.1f} × {D:.1
 volume = math.pi * (D / 200) ** 2 * (width / 100)
 c3.metric("Объём рулона", f"{volume:.4f} м³")
 
-if density > 0:
-    weight = (width / 100) * L * density / 1000
-    st.metric("Вес ткани (без трубы)", f"{weight:.2f} кг")
+fabric_weight = (width / 100) * L * density / 1000 if density > 0 else 0.0
+total_weight = fabric_weight + pipe_weight
+
+c4, c5 = st.columns(2)
+c4.metric("Вес ткани", f"{fabric_weight:.2f} кг" if density > 0 else "—")
+c5.metric("Общий вес рулона (с трубой)", f"{total_weight:.2f} кг")
 
 # --- Таблица по разным длинам ---
 st.subheader("Таблица по разным длинам отрезов")
@@ -80,12 +88,15 @@ lengths = [5, 10, 15, 20, 30, 50, 75, 100, 150, 200]
 rows = []
 for L2 in lengths:
     D2 = calc_diameter(L2, thickness, pipe_d, looseness)
+    fabric_w = (width / 100) * L2 * density / 1000 if density > 0 else 0.0
+    total_w = fabric_w + pipe_weight
     rows.append({
         "Длина, м": L2,
         "Диаметр, см": round(D2, 1),
         "Габариты, см": f"{width:.0f} × {D2:.1f} × {D2:.1f}",
         "Объём, м³": round(math.pi * (D2 / 200) ** 2 * (width / 100), 4),
-        "Вес, кг": round((width / 100) * L2 * density / 1000, 2) if density > 0 else "—",
+        "Вес ткани, кг": round(fabric_w, 2) if density > 0 else "—",
+        "Общий вес, кг": round(total_w, 2),
     })
 
 st.dataframe(rows, use_container_width=True)
